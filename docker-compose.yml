@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # Serviço de Mensageria (Novo no Marco 2)
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"   # Porta de comunicação do protocolo AMQP
+      - "15672:15672" # Interface visual de gerenciamento (Acesse no navegador)
+    networks:
+      - ecommerce-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  estoque-service:
+    build: ./estoque-service
+    container_name: estoque-service
+    ports:
+      - "3001:3001"
+    networks:
+      - ecommerce-net
+
+  checkout-api:
+    build: ./checkout-api
+    container_name: checkout-api
+    ports:
+      - "3000:3000"
+    environment:
+      - ESTOQUE_URL=http://estoque-service:3001
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672 # URL para conectar ao Broker
+    networks:
+      - ecommerce-net
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      estoque-service:
+        condition: service_started
+
+  
+  pagamento-service:
+    build: ./pagamento-service
+    container_name: pagamento-service
+    environment:
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+    networks:
+      - ecommerce-net
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  notificacao-service:
+    build: ./notificacao-service
+    networks:
+      - ecommerce-net
+    depends_on:
+      - rabbitmq
+
+networks:
+  ecommerce-net:
+    driver: bridge
