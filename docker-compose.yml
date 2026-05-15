@@ -54,10 +54,14 @@ services:
 
   notificacao-service:
     build: ./notificacao-service
+    container_name: notificacao-service
+    environment:
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
     networks:
       - ecommerce-net
     depends_on:
-      - rabbitmq
+      rabbitmq:
+        condition: service_healthy
 
 networks:
   ecommerce-net:
